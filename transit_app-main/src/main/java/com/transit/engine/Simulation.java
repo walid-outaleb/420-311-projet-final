@@ -12,12 +12,17 @@ import com.transit.settings.Settings;
 import com.transit.trip.Fares;
 import com.transit.trip.Ride;
 import com.transit.trip.TripPlanner;
+import  com.transit.engine.PatienceEntry;
 
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.locks.LockSupport;
-
+import java.util.PriorityQueue;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.ConcurrentLinkedQueue;
 /**
  * Le moteur de simulation : possède tous les agents et les fait avancer sur un thread dédié,
  * à un rythme fixe ({@code engine.ticksPerSecond} du scénario en ×1).
@@ -55,11 +60,16 @@ public final class Simulation implements Runnable {
     private volatile int speed = 1;
     private volatile boolean paused;
     private volatile Snapshot snapshot;
+    private static final int RECENT_EVENTS_LIMIT = 10;
+    private final ConcurrentLinkedQueue<String> eventQueue = new ConcurrentLinkedQueue<>();
+    private  volatile List<String> recentEvents = List.of();
+    private final long patienceTicks;
 
     public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
+        this.patienceTicks = (long) settings.ticksPerSecond() * 60 * 5;
         addBuses(map, settings.fleet());
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
@@ -105,6 +115,47 @@ public final class Simulation implements Runnable {
             }
         }
     }
+    // TODO FAIT Q8 (★★) : METHODE POUR RETIRE ET  RECUPERER LE CLIENT
+
+    private final PriorityQueue<PatienceEntry> patienceQueue =
+            new PriorityQueue<>(Comparator.comparingLong(PatienceEntry::deadTick));
+
+    public void scheduleCustomerPatience(Customer customer, long spawnTick, long patienceTicks) {
+        patienceQueue.offer(new PatienceEntry(spawnTick + patienceTicks, customer));
+    }
+    public long expireDueCustomers(long currentTick) {
+        long expiredThisTick = 0;
+        while (!patienceQueue.isEmpty() && patienceQueue.peek().deadTick() <= currentTick) {
+            PatienceEntry entry = patienceQueue.poll();
+            Customer customer = entry.customer();
+            if (customer.tryGiveUpIfWaiting()) {
+                metrics.recordAbandonment();
+                expiredThisTick++;
+            }
+        }
+        customers.removeIf(c -> c.state() == Customer.State.GAVE_UP);
+        return expiredThisTick;
+    }
+
+    // TODO  FAIT Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+    public void recordEvent(String event) {
+        eventQueue.offer(event);
+    }
+    private List<String> drainRecentEvents() {
+        Deque<String> window = new ArrayDeque<>(RECENT_EVENTS_LIMIT);
+        String event;
+        while ((event = eventQueue.poll()) != null) {
+            if (window.size() == RECENT_EVENTS_LIMIT) {
+                window.pollFirst();
+            }
+            window.addLast(event);
+        }
+        return List.copyOf(window);
+    }
+
+    public List<String> recentEvents() {
+        return recentEvents;
+    }
 
     /** Fait avancer le monde d'un tick. Thread du moteur seulement (ou tests). */
     public void tick() {
@@ -129,13 +180,20 @@ public final class Simulation implements Runnable {
 
         // 4. Bilan (un par un)
         // TODO Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
-        // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
-        customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
+        // TODO FAIT Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
+        expireDueCustomers(tick);
+
+        // TODO FAIT Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        recentEvents = drainRecentEvents();
+        customers.removeIf(c -> c.state() == Customer.State.ARRIVED || c.state() == Customer.State.GAVE_UP);
         for (List<Ride> trip : spawner.nextTrips()) {
-            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares));
+            Customer customer = new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares);
+            customers.add(customer);
+            scheduleCustomerPatience(customer, tick, patienceTicks);
             metrics.recordSpawn();
         }
         publishSnapshot();
+
     }
 
     private void publishSnapshot() {

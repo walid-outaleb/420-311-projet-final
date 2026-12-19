@@ -1,6 +1,8 @@
 package com.transit.metrics;
 
 import com.transit.model.Time;
+
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -22,15 +24,36 @@ public final class Metrics {
     private final LongAdder uberFares = new LongAdder();
     private final LongAdder uberRevenueCents = new LongAdder();
     private final LongAdder deliveredTripsPriceCents = new LongAdder();
-
+    private final AtomicLong longestWaitTicks = new AtomicLong();
+    private final LongAdder abandonedCustomers = new java.util.concurrent.atomic.LongAdder();
     public void recordSpawn() {
         spawned.increment();
     }
 
     // TODO Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
+
+    // TODO FAIT Q1 : appelé en parallèle lors de la montée d'un client
+    public void recordBoardingQ1(long waitTicks) {
+        longestWaitTicks.accumulateAndGet(waitTicks, Math::max);
+    }
+    // TODO FAIT Q1 : conversion en minutes simulées AU BESOIN
+    public double longestWaitMinutes() {
+        return Time.ticksToMinutes(longestWaitTicks.get());
+    }
+
+
+
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
+    }
+    // TODO  FAIT Q8:  ENREGISTSRE LENOMBRE D'ABANDON
+    public void recordAbandonment() {
+        abandonedCustomers.increment();
+    }
+    // TODO FAIT Q8 : compteur d'abandons
+    public long abandonedCount() {
+        return abandonedCustomers.sum();
     }
 
     /**
@@ -42,6 +65,7 @@ public final class Metrics {
         totalTripTicks.add(tripTicks);
         deliveredTripsPriceCents.add(priceCents);
     }
+
 
     public void recordBusFare(long cents) {
         busFares.increment();

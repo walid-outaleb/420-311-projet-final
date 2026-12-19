@@ -30,7 +30,8 @@ public final class Customer implements Agent {
         /** Réservé par un Uber qui est en route. */
         ASSIGNED,
         IN_TRANSIT,
-        ARRIVED
+        ARRIVED,
+        GAVE_UP
     }
 
     private final int id;
@@ -163,6 +164,8 @@ public final class Customer implements Agent {
         }
     }
 
+
+
     private void setState(State next) {
         state.set(next);
     }
@@ -180,7 +183,10 @@ public final class Customer implements Agent {
         State s = state();
         return s == State.WAITING || s == State.ASSIGNED;
     }
-
+    // TODO FAIT Q8 : transition sûre vers GAVE_UP uniquement si encore en attente
+    public boolean tryGiveUpIfWaiting() {
+        return state.compareAndSet(State.WAITING, State.GAVE_UP);
+    }
     /** Le tick depuis lequel il attend sa course actuelle. */
     public long waitingSince() {
         return waitingSince;
