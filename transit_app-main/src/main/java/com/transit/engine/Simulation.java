@@ -141,18 +141,19 @@ public final class Simulation implements Runnable {
     public void recordEvent(String event) {
         eventQueue.offer(event);
     }
-    private List<String> drainRecentEvents() {
-        Deque<String> window = new ArrayDeque<>(RECENT_EVENTS_LIMIT);
+    private List<String> drainRecentEvents(List<String> previous) {
+        Deque<String> window = new ArrayDeque<>(previous);
         String event;
         while ((event = eventQueue.poll()) != null) {
             if (window.size() == RECENT_EVENTS_LIMIT) {
                 window.pollFirst();
             }
-            window.addLast(event);
+            if (event != null) {
+                window.addLast(event);
+            }
         }
         return List.copyOf(window);
     }
-
     public List<String> recentEvents() {
         return recentEvents;
     }
@@ -184,7 +185,7 @@ public final class Simulation implements Runnable {
         expireDueCustomers(tick);
 
         // TODO FAIT Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
-        recentEvents = drainRecentEvents();
+        recentEvents = drainRecentEvents(recentEvents);
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED || c.state() == Customer.State.GAVE_UP);
         for (List<Ride> trip : spawner.nextTrips()) {
             Customer customer = new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares);
