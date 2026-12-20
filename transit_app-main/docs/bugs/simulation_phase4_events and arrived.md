@@ -27,7 +27,7 @@ Revue de `Simulation.java` autour de `expireDueCustomers`, `drainRecentEvents`, 
 `SimulationBugQ8Q11Test` : vérifie l'expiration sélective des clients en attente (sans supprimer `ARRIVED`) et la conservation de la fenêtre de 10 événements sur un tick calme.
 
 
-### test JUnit 5 le paquetage choisi  est  l'agent : CustomerWaitingTest.java ,  src/test/agent/CustomerWaitingTest
+### test JUnit 5 le paquetage choisi  est  le model : CityMapTerminalTest ,  src/test/model/CityMapTerminalTest
 ## Voici  le rapport pour le test,  ce que ça vérifie.
-Comportement vérifié : un Customer nouvellement créé démarre bien dans l'état WAITING.
-Cas limite couvert : itinéraire remplie List.of(ride) le test pass. si la List.of() n'est pas vide,  le test  renvoie le message: 'Customer has nowhere to  go'
+Comportement vérifié : CityMap.terminals() retourne bien le premier et le dernier arrêt d'une ligne de bus.
+Cas limite couvert : ligne minimale à 3 nœuds (0 - 1 - 2) où l'arrêt intermédiaire 1 est un arrêt simple mais pas un terminus.
