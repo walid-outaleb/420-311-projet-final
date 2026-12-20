@@ -2,6 +2,7 @@ package com.transit.ui;
 
 import com.transit.engine.Simulation;
 import com.transit.model.CityMap;
+import com.transit.trip.ServiceArea;
 
 import java.awt.BorderLayout;
 import javax.swing.JFrame;
@@ -27,8 +28,10 @@ public class MainWindow extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        SimulationPanel canvas = new SimulationPanel(map, simulation::snapshot);
-        DashboardPanel dashboard = new DashboardPanel(simulation);
+        // FAIT Q10 : la ville ne change pas, la zone desservie est calculée une seule fois, ici
+        ServiceArea serviceArea = ServiceArea.aroundBusiestStop(map);
+        SimulationPanel canvas = new SimulationPanel(map, simulation::snapshot, serviceArea);
+        DashboardPanel dashboard = new DashboardPanel(simulation, serviceArea);
         add(canvas, BorderLayout.CENTER);
         JScrollPane scroll = new JScrollPane(dashboard, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);

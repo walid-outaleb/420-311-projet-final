@@ -1,6 +1,7 @@
 package com.transit.ui;
 
 import com.transit.engine.Snapshot;
+import com.transit.trip.ServiceArea;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -28,8 +29,11 @@ class StudentPanel extends JPanel {
             + "Voir docs/QUESTIONS.md et les TODO Q1 à Q15 dans le code.";
 
     private final List<JLabel> labels = new ArrayList<>();
+    /** Q10 : calculée une seule fois au démarrage (la ville ne change pas). */
+    private final ServiceArea serviceArea;
 
-    StudentPanel() {
+    StudentPanel(ServiceArea serviceArea) {
+        this.serviceArea = serviceArea;
         setBackground(Palette.BACKGROUND);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -45,7 +49,8 @@ class StudentPanel extends JPanel {
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         // TODO Q8 : nombre de clients qui ont abandonné
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
-        // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
+        // FAIT Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
+        lines.add(serviceArea.describe());
         // TODO Q11 : les 10 derniers événements, le plus récent en haut
         show(lines.isEmpty() ? List.of(EMPTY) : lines);
     }

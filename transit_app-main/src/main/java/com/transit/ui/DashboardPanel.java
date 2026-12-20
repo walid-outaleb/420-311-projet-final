@@ -2,6 +2,7 @@ package com.transit.ui;
 
 import com.transit.engine.Simulation;
 import com.transit.engine.Snapshot;
+import com.transit.trip.ServiceArea;
 
 import java.awt.Component;
 import java.awt.Dimension;
@@ -43,14 +44,16 @@ class DashboardPanel extends JPanel {
     private final FleetPanel fleet = new FleetPanel();
     private final FaresSection fares;
     private final UberQueuePanel uberQueue = new UberQueuePanel();
-    private final StudentPanel student = new StudentPanel();
+    private final StudentPanel student;
 
     private long lastTick;
     private long lastMeasureNanos = System.nanoTime();
     private double measuredTicksPerSecond;
 
-    DashboardPanel(Simulation simulation) {
+    /** @param serviceArea la zone desservie (Q10), affichée dans « Vos fonctionnalités » */
+    DashboardPanel(Simulation simulation, ServiceArea serviceArea) {
         this.simulation = simulation;
+        this.student = new StudentPanel(serviceArea);
         this.fares = new FaresSection(simulation.fares());
         setPreferredSize(new Dimension(WIDTH, HEIGHT));
         setBackground(Palette.PANEL);
