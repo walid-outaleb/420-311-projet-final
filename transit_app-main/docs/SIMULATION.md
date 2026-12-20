@@ -99,5 +99,5 @@ conclure. Pour chacune : qu'est-ce qu'elle cache ? Comment la lever ?
 
 | Scénario       | Heure simulée | En attente (bus / Uber) | Bus FULL | Attente moyenne | Trajet porte-à-porte | Prix moyen d'un trajet | Rythme du moteur en ×16 |
 | -------------- | ------------- | ----------------------- | -------- | --------------- | -------------------- | ---------------------- | ----------------------- |
-| simulationTest | 16:00         | 21                      | 0        | 24.3 min        | 58.6 min             | 5.51 $                 |
+| deuxBus-quatreUber-deuxLineBus.properties | 16:00         | 21                      | 0        | 24.3 min        | 58.6 min             | 5.51 $                 |
 | 320,3 ticks/s  |
