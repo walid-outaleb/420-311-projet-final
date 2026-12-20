@@ -23,6 +23,8 @@ final class Palette {
     static final Color WAITING_BUS = new Color(241, 196, 15);
     static final Color WAITING_UBER = UBER_FREE;
     static final Color GAUGE_EMPTY = new Color(70, 74, 84);
+    /** Q10 : halo sous les intersections de la zone desservie (bleu translucide). */
+    static final Color SERVICE_AREA = new Color(52, 152, 219, 150);
 
     private static final Color[] LINES = {
             new Color(231, 76, 60), new Color(241, 196, 15), new Color(155, 89, 182), new Color(26, 188, 156),

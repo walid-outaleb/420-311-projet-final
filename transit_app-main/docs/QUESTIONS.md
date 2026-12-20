@@ -191,7 +191,7 @@ puis `conn.createStatement().execute(...)` pour la table et `conn.prepareStateme
 
 ---
 
-### Q5. Portrait du graphe — *graphe : listes d'adjacence `int[][]`*
+### Q5. Portrait du graphe — *graphe : listes d'adjacence `int[][]`* -- TAKEN
 
 **Contexte.** La ville est un graphe : les nœuds sont les intersections et les points de route, les
 arêtes sont les tronçons. Quelques chiffres suffisent à décrire sa forme.
@@ -363,7 +363,7 @@ colonne mal écrit ne provoque une erreur qu'à l'exécution.
 
 ---
 
-### Q10. La zone desservie par un arrêt — *graphe : parcours en largeur (BFS) avec `ArrayDeque`*
+### Q10. La zone desservie par un arrêt — *graphe : parcours en largeur (BFS) avec `ArrayDeque`* -- TAKEN
 
 **Contexte.** Jusqu'où peut-on aller en quelques minutes depuis un arrêt ? Un parcours en largeur
 répond à cette question : il visite d'abord les nœuds à 1 tronçon, puis à 2, puis à 3, etc. Comme
@@ -507,7 +507,7 @@ l'arrêt ; découper une liste qu'un autre thread modifie.
 
 ---
 
-### Q14. La route des Uber par parcours en largeur — *graphe : BFS et reconstruction du chemin*
+### Q14. La route des Uber par parcours en largeur — *graphe : BFS et reconstruction du chemin* -- TAKEN
 
 **Contexte.** Les Uber cherchent leur route avec Dijkstra (`trip/Roads.fastestRoute`). Mais sur les
 routes, **chaque tronçon coûte exactement une minute** : quand toutes les arêtes ont le même coût, un

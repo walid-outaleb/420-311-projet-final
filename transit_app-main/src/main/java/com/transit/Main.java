@@ -40,6 +40,7 @@ public class Main {
         System.out.printf("[Carte] %d nœuds, %d arêtes, %d lignes de bus (%d demandées), chargée en %d ms%n",
                 map.nodeCount(), map.edges().size(), map.busLines().size(), settings.city().busLines(),
                 (System.nanoTime() - start) / 1_000_000);
+        System.out.println(map.portrait()); // FAIT Q5 : portrait du graphe
 
         // TODO Q9 (★★) : statistiques des lignes calculées en SQL sur transit.db (SELECT, JOIN, GROUP BY) — voir docs/QUESTIONS.md
         Simulation simulation = new Simulation(map, settings);

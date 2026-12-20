@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -91,7 +92,59 @@ public final class CityMap {
         return Map.copyOf(index);
     }
 
-    // TODO Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+    // FAIT Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+
+    /** Degré d'un cul-de-sac : une seule route en sort. */
+    private static final int DEAD_END_DEGREE = 1;
+
+    /**
+     * Quelques chiffres qui décrivent la forme du graphe, calculés sur les intersections seulement.
+     *
+     * @param intersections   nombre d'intersections
+     * @param averageDegree   nombre moyen de voisins d'une intersection
+     * @param mostConnectedId l'intersection qui a le plus de voisins (la plus petite en cas d'égalité), -1 s'il n'y en a pas
+     * @param maxDegree       le degré de cette intersection
+     * @param deadEnds        nombre d'intersections de degré 1 (culs-de-sac)
+     */
+    public record GraphPortrait(int intersections, double averageDegree, int mostConnectedId, int maxDegree,
+                                int deadEnds) {
+
+        @Override
+        public String toString() {
+            return String.format(Locale.CANADA_FRENCH,
+                    "[Graphe] %d intersections, degré moyen %.2f, la plus connectée : %d (degré %d), %d culs-de-sac",
+                    intersections, averageDegree, mostConnectedId, maxDegree, deadEnds);
+        }
+    }
+
+    /**
+     * Calcule le portrait du graphe en un seul parcours des intersections. Les points de route sont
+     * ignorés : leur degré vaut toujours 2 et fausserait la moyenne.
+     *
+     * <p>Complexité : O(I) en temps (le degré est la longueur du tableau de voisins, lue en O(1)),
+     * O(1) en mémoire en plus de la liste des intersections.
+     */
+    public GraphPortrait portrait() {
+        List<Integer> ids = intersectionIds();
+        long degreeSum = 0;
+        int mostConnectedId = -1;
+        int maxDegree = 0;
+        int deadEnds = 0;
+        for (int id : ids) {
+            int degree = neighbors(id).length;
+            degreeSum += degree;
+            if (degree > maxDegree) {
+                maxDegree = degree;
+                mostConnectedId = id;
+            }
+            if (degree == DEAD_END_DEGREE) {
+                deadEnds++;
+            }
+        }
+        double average = ids.isEmpty() ? 0 : (double) degreeSum / ids.size();
+        return new GraphPortrait(ids.size(), average, mostConnectedId, maxDegree, deadEnds);
+    }
+
     public int width() {
         return width;
     }

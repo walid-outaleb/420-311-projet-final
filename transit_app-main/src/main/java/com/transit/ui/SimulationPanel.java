@@ -4,6 +4,7 @@ import com.transit.agent.CustomerView;
 import com.transit.agent.VehicleView;
 import com.transit.engine.Snapshot;
 import com.transit.model.CityMap;
+import com.transit.trip.ServiceArea;
 import com.transit.model.Node;
 
 import java.awt.BasicStroke;
@@ -46,11 +47,12 @@ public class SimulationPanel extends JPanel {
     private final VehicleRenderer vehicles;
     private BufferedImage mapImage;
 
-    public SimulationPanel(CityMap map, Supplier<Snapshot> snapshots) {
+    /** @param serviceArea la zone desservie (Q10), dessinée sous les arrêts */
+    public SimulationPanel(CityMap map, Supplier<Snapshot> snapshots, ServiceArea serviceArea) {
         this.map = map;
         this.snapshots = snapshots;
         this.lineColors = Palette.lineColors(map);
-        this.mapRenderer = new MapRenderer(map, lineColors);
+        this.mapRenderer = new MapRenderer(map, lineColors, serviceArea);
         this.vehicles = new VehicleRenderer(lineColors);
         setPreferredSize(new Dimension(map.width() / 2, map.height() / 2));
         setBackground(Palette.BACKGROUND);

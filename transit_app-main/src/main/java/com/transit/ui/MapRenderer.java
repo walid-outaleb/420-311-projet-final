@@ -4,6 +4,7 @@ import com.transit.model.BusLine;
 import com.transit.model.CityMap;
 import com.transit.model.Edge;
 import com.transit.model.Node;
+import com.transit.trip.ServiceArea;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -28,13 +29,17 @@ final class MapRenderer {
     private static final Stroke ROAD_STROKE = new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private static final Stroke LINE_STROKE = new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private static final Font LINE_FONT = new Font("SansSerif", Font.BOLD, 14);
+    /** Rayons des halos de la zone desservie (Q10), en pixels virtuels. */
+    private static final double SERVICE_AREA_RADIUS = 18, SERVICE_AREA_START_RADIUS = 30;
 
     private final CityMap map;
     private final Map<Integer, Color> lineColors;
+    private final ServiceArea serviceArea;
 
-    MapRenderer(CityMap map, Map<Integer, Color> lineColors) {
+    MapRenderer(CityMap map, Map<Integer, Color> lineColors, ServiceArea serviceArea) {
         this.map = map;
         this.lineColors = lineColors;
+        this.serviceArea = serviceArea;
     }
 
     BufferedImage render(int width, int height, AffineTransform view) {
@@ -46,6 +51,7 @@ final class MapRenderer {
         g.transform(view);
         drawRoads(g);
         drawLines(g);
+        drawServiceArea(g);
         drawStops(g);
         drawLineNumbers(g);
         g.dispose();
@@ -75,7 +81,15 @@ final class MapRenderer {
         }
     }
 
-    // TODO Q10 (★★, bonus) : colorer la zone à K tronçons ou moins d'un arrêt, trouvée par un BFS — voir docs/QUESTIONS.md
+    // FAIT Q10 (★★, bonus) : colorer la zone à K tronçons ou moins d'un arrêt, trouvée par un BFS — voir docs/QUESTIONS.md
+    /** Un halo bleu sous chaque intersection de la zone desservie, plus grand sous l'arrêt de départ. */
+    private void drawServiceArea(Graphics2D g) {
+        for (int id : serviceArea.intersections()) {
+            double radius = id == serviceArea.stop() ? SERVICE_AREA_START_RADIUS : SERVICE_AREA_RADIUS;
+            fillCircle(g, map.node(id), radius, Palette.SERVICE_AREA);
+        }
+    }
+
     /** Anneau creux : arrêt de correspondance. Point blanc : arrêt. Point gris : simple intersection. */
     private void drawStops(Graphics2D g) {
         for (int id : map.intersectionIds()) {
