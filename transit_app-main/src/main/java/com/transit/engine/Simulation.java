@@ -19,7 +19,14 @@ import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import java.util.PriorityQueue;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -41,7 +48,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * <p>Les autres threads (l'EDT de Swing) ne font que lire le dernier snapshot et basculer les
  * commandes volatiles (vitesse, pause, heure de pointe).
  */
-public final class Simulation implements Runnable {
+public final class Simulation implements Runnable, AutoCloseable {
 
     /** Si le moteur prend plus de retard que ça, il arrête d'essayer de rattraper. */
     private static final long MAX_LAG_NANOS = 250_000_000L;
@@ -60,6 +67,8 @@ public final class Simulation implements Runnable {
     private final Uber.DispatchMode dispatchMode;
     private final long seed;
     private final int ticksPerSecond;
+    private final int workerThreads;
+    private final ExecutorService workers;
     private final Fares fares;
     private long tick;
     private int nextCustomerId;
@@ -76,6 +85,13 @@ public final class Simulation implements Runnable {
         this.seed = settings.seed();
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
+        this.workerThreads = settings.workerThreads();
+        AtomicInteger workerSeq = new AtomicInteger(1);
+        this.workers = Executors.newFixedThreadPool(workerThreads, runnable -> {
+            Thread t = new Thread(runnable, "sim-worker-" + workerSeq.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        });
         this.fares = Fares.of(settings.fares());
         this.patienceTicks = (long) settings.customers().patienceMinutes() * Time.TICKS_PER_SIM_MINUTE;
         addBuses(map, settings.fleet());
@@ -115,17 +131,71 @@ public final class Simulation implements Runnable {
     @Override
     public void run() {
         long nextTick = System.nanoTime();
-        while (!Thread.currentThread().isInterrupted()) {
-            if (!paused) {
-                tick();
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                if (!paused) {
+                    tick();
+                }
+                nextTick += tickPeriodNanos();
+                long wait = nextTick - System.nanoTime();
+                if (wait > 0) {
+                    LockSupport.parkNanos(wait);
+                } else if (-wait > MAX_LAG_NANOS) {
+                    nextTick = System.nanoTime(); // trop de retard : on abandonne l'arriéré plutôt que de s'emballer
+                }
             }
-            nextTick += tickPeriodNanos();
-            long wait = nextTick - System.nanoTime();
-            if (wait > 0) {
-                LockSupport.parkNanos(wait);
-            } else if (-wait > MAX_LAG_NANOS) {
-                nextTick = System.nanoTime(); // trop de retard : on abandonne l'arriéré plutôt que de s'emballer
+        } finally {
+            close();
+        }
+    }
+
+    /** Ferme proprement le pool de threads de travail (Q13). */
+    @Override
+    public void close() {
+        workers.shutdownNow();
+    }
+
+    /**
+     * Exécute {@code action} sur tous les éléments de {@code items} découpés en au plus
+     * {@code workerThreads} tranches soumises via {@link ExecutorService#invokeAll} (Q13).
+     * Ne rend la main qu'après la fin de toutes les tranches (barrière happens-before).
+     */
+    private <T> void runInParallel(List<T> items, Consumer<T> action) {
+        int size = items.size();
+        if (size == 0) {
+            return;
+        }
+        if (workerThreads <= 1 || size == 1) {
+            for (T item : items) {
+                action.accept(item);
             }
+            return;
+        }
+        int slices = Math.min(workerThreads, size);
+        int base = size / slices;
+        int remainder = size % slices;
+        List<Callable<Void>> tasks = new ArrayList<>(slices);
+        int offset = 0;
+        for (int i = 0; i < slices; i++) {
+            int end = offset + base + (i < remainder ? 1 : 0);
+            List<T> slice = items.subList(offset, end);
+            tasks.add(() -> {
+                for (T item : slice) {
+                    action.accept(item);
+                }
+                return null;
+            });
+            offset = end;
+        }
+        try {
+            List<Future<Void>> futures = workers.invokeAll(tasks);
+            for (Future<Void> future : futures) {
+                future.get();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Erreur dans une tâche parallèle du moteur", e.getCause());
         }
     }
     // TODO FAIT Q8 (★★) : METHODE POUR RETIRE ET  RECUPERER LE CLIENT
@@ -187,13 +257,14 @@ public final class Simulation implements Runnable {
         if (dispatchMode == Uber.DispatchMode.EXTERNAL) {
             dispatcher.dispatch(map, ubers, uberRequests.open());
         }
-        ubers.parallelStream().forEach(u -> u.update(tick));
+        long currentTick = tick;
+        runInParallel(ubers, u -> u.update(currentTick));
 
         // 3. Clients (en parallèle), en deux temps : tout le monde descend, puis tout le monde monte.
-        //    parallelStream() ne rend la main qu'une fois tous les clients traités.
-        // TODO Q13 (★★★) : remplacer parallelStream par un ExecutorService (invokeAll) — voir docs/QUESTIONS.md
-        customers.parallelStream().forEach(c -> c.getOffIfArrived(tick));
-        customers.parallelStream().forEach(c -> c.boardIfPossible(tick));
+        //    invokeAll() ne rend la main qu'une fois toutes les tranches terminées.
+        // FAIT Q13 (★★★) : remplacer parallelStream par un ExecutorService (invokeAll) — voir docs/QUESTIONS.md
+        runInParallel(customers, c -> c.getOffIfArrived(currentTick));
+        runInParallel(customers, c -> c.boardIfPossible(currentTick));
 
         // 4. Bilan (un par un)
         // FAIT Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
