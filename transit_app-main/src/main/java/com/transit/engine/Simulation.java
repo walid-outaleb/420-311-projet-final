@@ -52,9 +52,12 @@ public final class Simulation implements Runnable {
     private final BusStops busStops = new BusStops();
     private final Metrics metrics = new Metrics();
     private final UberRequests uberRequests = new UberRequests();
+    private final Dispatcher dispatcher = new Dispatcher();
     private final EventLog eventLog = new EventLog();
     private final CustomerSpawner spawner;
 
+    private final CityMap map;
+    private final Uber.DispatchMode dispatchMode;
     private final long seed;
     private final int ticksPerSecond;
     private final Fares fares;
@@ -69,13 +72,14 @@ public final class Simulation implements Runnable {
     private final long patienceTicks;
 
     public Simulation(CityMap map, Settings settings) {
+        this.map = map;
         this.seed = settings.seed();
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
         this.patienceTicks = (long) settings.customers().patienceMinutes() * Time.TICKS_PER_SIM_MINUTE;
         addBuses(map, settings.fleet());
-        Uber.DispatchMode dispatchMode = switch (settings.fleet().uberDispatch()) {
+        this.dispatchMode = switch (settings.fleet().uberDispatch()) {
             case "fifo" -> Uber.DispatchMode.FIFO;
             case "dispatcher" -> Uber.DispatchMode.EXTERNAL;
             default -> Uber.DispatchMode.NEAREST;
@@ -177,9 +181,12 @@ public final class Simulation implements Runnable {
         }
         busStops.refresh(buses);
 
-        // 2. Uber (en parallèle) : les Uber libres se disputent les demandes ouvertes
-        // TODO Q12 (★★★) : un dispatcher central qui apparie Uber et clients (PriorityQueue de paires) — voir docs/QUESTIONS.md
+        // 2. Uber (en parallèle) : attribution centrale (Q12) ou libre concurrence (nearest / fifo)
+        // FAIT Q12 (★★★) : un dispatcher central qui apparie Uber et clients (PriorityQueue de paires) — voir docs/QUESTIONS.md
         uberRequests.refresh(customers);
+        if (dispatchMode == Uber.DispatchMode.EXTERNAL) {
+            dispatcher.dispatch(map, ubers, uberRequests.open());
+        }
         ubers.parallelStream().forEach(u -> u.update(tick));
 
         // 3. Clients (en parallèle), en deux temps : tout le monde descend, puis tout le monde monte.
