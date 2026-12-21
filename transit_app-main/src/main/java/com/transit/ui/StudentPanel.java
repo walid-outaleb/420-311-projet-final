@@ -12,6 +12,7 @@ import java.awt.Component;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * La boîte « Vos fonctionnalités » du tableau de bord : c'est ici que les questions de
@@ -47,8 +48,18 @@ class StudentPanel extends JPanel {
         List<String> lines = new ArrayList<>();
         // FAIT Q1 : plus longue attente avant de monter
         lines.add(String.format("Plus longue attente : %.1f min", snapshot.stats().longestWaitMinutes()));
-        // TODO Q2 : clients en attente, ligne par ligne
-        // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
+        // FAIT Q2 : clients en attente, ligne par ligne (trié par numéro de ligne)
+        if (snapshot.waitingByLine().isEmpty()) {
+            lines.add("Attente par ligne : aucun client");
+        } else {
+            snapshot.waitingByLine().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .forEach(entry -> lines.add("Ligne " + entry.getKey() + " : " + entry.getValue()
+                            + (entry.getValue() > 1 ? " clients" : " client")));
+        }
+        // FAIT Q3 : taux d'occupation moyen des bus et bus le plus chargé
+        lines.add(String.format("Occupation moyenne : %.0f %% — plus chargé : %s",
+                snapshot.stats().averageBusOccupancy() * 100.0, snapshot.stats().busiestBus()));
         // FAIT Q8 : nombre de clients qui ont abandonné
         lines.add("Abandons : " + snapshot.stats().abandoned());
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
