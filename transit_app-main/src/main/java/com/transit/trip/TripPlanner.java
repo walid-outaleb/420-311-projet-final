@@ -5,7 +5,9 @@ import com.transit.model.CityMap;
 import com.transit.trip.BusNetwork.Boarding;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Planifie les trajets des clients.
@@ -17,8 +19,15 @@ import java.util.List;
  */
 public final class TripPlanner {
 
+    /** Clé immuable de mémoïsation (Q7) pour une paire (arrêt de départ, arrêt d'arrivée). */
+    private record StopPair(int origin, int destination) {
+    }
+
     private final CityMap map;
     private final BusNetwork graph;
+    /** Cache des trajets déjà calculés par Dijkstra ; rempli sur le thread unique du moteur (phase 4). */
+    private final Map<StopPair, List<BusRide>> cache = new HashMap<>();
+    private long dijkstraCalls;
 
     /**
      * @param transferMinutes attente estimée à une correspondance, qui fait coûter du temps aux changements de ligne
@@ -28,7 +37,7 @@ public final class TripPlanner {
         this.graph = new BusNetwork(map, transferMinutes);
     }
 
-    // TODO Q7 (★★) : mémoriser les itinéraires déjà calculés (cache HashMap) — voir docs/QUESTIONS.md
+    // FAIT Q7 (★★) : mémoriser les itinéraires déjà calculés (cache HashMap) — voir docs/QUESTIONS.md
     /**
      * @return les courses en bus les plus rapides de {@code origin} à {@code destination} (deux arrêts), ou
      *         une liste vide si c'est le même arrêt, si ce ne sont pas des arrêts, ou s'ils ne sont pas reliés
@@ -37,9 +46,25 @@ public final class TripPlanner {
         if (origin == destination || !map.isStop(origin) || !map.isStop(destination)) {
             return List.of();
         }
-        return ShortestPath.find(graph.boardingsAt(origin), b -> b.stop() == destination, graph::steps)
+        return cache.computeIfAbsent(new StopPair(origin, destination), this::computeByBus);
+    }
+
+    /** Calcule un itinéraire en bus par Dijkstra (sans passer par le cache), utilisé lors d'un cache miss. */
+    List<BusRide> computeByBus(StopPair pair) {
+        dijkstraCalls++;
+        return ShortestPath.find(graph.boardingsAt(pair.origin()), b -> b.stop() == pair.destination(), graph::steps)
                 .map(path -> toRides(path.nodes()))
                 .orElse(List.of());
+    }
+
+    /** Nombre réel d'exécutions de Dijkstra depuis la création du planificateur (utile pour les tests/mesures Q7). */
+    public long dijkstraCalls() {
+        return dijkstraCalls;
+    }
+
+    /** Nombre de paires (départ, arrivée) actuellement en cache. */
+    public int cacheSize() {
+        return cache.size();
     }
 
     /**
@@ -56,6 +81,6 @@ public final class TripPlanner {
             }
         }
         rides.add(new BusRide(path.getLast().line(), rideStart.stop(), path.getLast().stop()));
-        return rides;
+        return List.copyOf(rides);
     }
 }
