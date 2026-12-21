@@ -30,7 +30,12 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
      *                        {@code perMinute / spawnEveryTicks}
      */
     public record Customers(double perMinute, int spawnEveryTicks, double rushHourFactor, double terminusShare,
-                            double offNetworkShare, int transferMinutes) {
+                            double offNetworkShare, int transferMinutes, int patienceMinutes) {
+        /** Surcharge de compatibilité avec une patience par défaut de 600 minutes simulées. */
+        public Customers(double perMinute, int spawnEveryTicks, double rushHourFactor, double terminusShare,
+                         double offNetworkShare, int transferMinutes) {
+            this(perMinute, spawnEveryTicks, rushHourFactor, terminusShare, offNetworkShare, transferMinutes, 600);
+        }
     }
 
     /**
@@ -97,7 +102,8 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
                         keys.decimal("customers.rushHourFactor", 1, 50),
                         keys.decimal("customers.terminusShare", 0, 1),
                         keys.decimal("customers.offNetworkShare", 0, 1),
-                        (int) keys.integer("customers.transferMinutes", 0, 60)),
+                        (int) keys.integer("customers.transferMinutes", 0, 60),
+                        (int) keys.integer("customers.patienceMinutes", 10, 600)),
                 new Fares(
                         keys.decimal("fares.bus", 0, 50),
                         keys.decimal("fares.uberBase", 0, 50),

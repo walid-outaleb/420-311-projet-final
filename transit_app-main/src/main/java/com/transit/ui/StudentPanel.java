@@ -1,5 +1,6 @@
 package com.transit.ui;
 
+import com.transit.engine.Event;
 import com.transit.engine.Snapshot;
 import com.transit.trip.ServiceArea;
 
@@ -44,14 +45,22 @@ class StudentPanel extends JPanel {
 
     void refresh(Snapshot snapshot) {
         List<String> lines = new ArrayList<>();
-        // TODO Q1 : plus longue attente avant de monter
+        // FAIT Q1 : plus longue attente avant de monter
+        lines.add(String.format("Plus longue attente : %.1f min", snapshot.stats().longestWaitMinutes()));
         // TODO Q2 : clients en attente, ligne par ligne
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
-        // TODO Q8 : nombre de clients qui ont abandonné
+        // FAIT Q8 : nombre de clients qui ont abandonné
+        lines.add("Abandons : " + snapshot.stats().abandoned());
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // FAIT Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         lines.add(serviceArea.describe());
-        // TODO Q11 : les 10 derniers événements, le plus récent en haut
+        // FAIT Q11 : les 10 derniers événements, le plus récent en haut
+        if (!snapshot.recentEvents().isEmpty()) {
+            lines.add("<b>Derniers événements :</b>");
+            for (Event e : snapshot.recentEvents()) {
+                lines.add("• [t=" + e.tick() + "] " + e.text());
+            }
+        }
         show(lines.isEmpty() ? List.of(EMPTY) : lines);
     }
 

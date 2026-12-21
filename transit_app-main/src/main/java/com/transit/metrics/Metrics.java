@@ -30,28 +30,28 @@ public final class Metrics {
         spawned.increment();
     }
 
-    // TODO Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
+    // FAIT Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
 
-    // TODO FAIT Q1 : appelé en parallèle lors de la montée d'un client
-    public void recordBoardingQ1(long waitTicks) {
-        longestWaitTicks.accumulateAndGet(waitTicks, Math::max);
-    }
-    // TODO FAIT Q1 : conversion en minutes simulées AU BESOIN
+    /** Plus longue attente enregistrée avant une montée, en minutes simulées. */
     public double longestWaitMinutes() {
         return Time.ticksToMinutes(longestWaitTicks.get());
     }
 
-
+    /** Plus longue attente brute, en ticks (utile pour les tests de concurrence). */
+    public long longestWaitTicks() {
+        return longestWaitTicks.get();
+    }
 
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
+        longestWaitTicks.accumulateAndGet(waitTicks, Math::max);
     }
-    // TODO  FAIT Q8:  ENREGISTSRE LENOMBRE D'ABANDON
+    // FAIT Q8 (★★) : enregistre le nombre d'abandons
     public void recordAbandonment() {
         abandonedCustomers.increment();
     }
-    // TODO FAIT Q8 : compteur d'abandons
+
     public long abandonedCount() {
         return abandonedCustomers.sum();
     }

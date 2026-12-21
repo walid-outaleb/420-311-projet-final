@@ -8,6 +8,7 @@ import com.transit.agent.UberRequests;
 import com.transit.metrics.Metrics;
 import com.transit.model.BusLine;
 import com.transit.model.CityMap;
+import com.transit.model.Time;
 import com.transit.settings.Settings;
 import com.transit.trip.Fares;
 import com.transit.trip.Ride;
@@ -51,8 +52,10 @@ public final class Simulation implements Runnable {
     private final BusStops busStops = new BusStops();
     private final Metrics metrics = new Metrics();
     private final UberRequests uberRequests = new UberRequests();
+    private final EventLog eventLog = new EventLog();
     private final CustomerSpawner spawner;
 
+    private final long seed;
     private final int ticksPerSecond;
     private final Fares fares;
     private long tick;
@@ -62,14 +65,15 @@ public final class Simulation implements Runnable {
     private volatile Snapshot snapshot;
     private static final int RECENT_EVENTS_LIMIT = 10;
     private final ConcurrentLinkedQueue<String> eventQueue = new ConcurrentLinkedQueue<>();
-    private  volatile List<String> recentEvents = List.of();
+    private volatile List<String> recentEvents = List.of();
     private final long patienceTicks;
 
     public Simulation(CityMap map, Settings settings) {
+        this.seed = settings.seed();
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
-        this.patienceTicks = (long) settings.ticksPerSecond() * 60 * 5;
+        this.patienceTicks = (long) settings.customers().patienceMinutes() * Time.TICKS_PER_SIM_MINUTE;
         addBuses(map, settings.fleet());
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
@@ -180,15 +184,16 @@ public final class Simulation implements Runnable {
         customers.parallelStream().forEach(c -> c.boardIfPossible(tick));
 
         // 4. Bilan (un par un)
-        // TODO Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
-        // TODO FAIT Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
+        // FAIT Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
         expireDueCustomers(tick);
 
-        // TODO FAIT Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        // FAIT Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        eventLog.drain();
         recentEvents = drainRecentEvents(recentEvents);
-        customers.removeIf(c -> c.state() == Customer.State.ARRIVED || c.state() == Customer.State.GAVE_UP);
+        customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
         for (List<Ride> trip : spawner.nextTrips()) {
-            Customer customer = new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares);
+            Customer customer = new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares,
+                    (t, msg) -> eventLog.publish(new Event(t, msg)));
             customers.add(customer);
             scheduleCustomerPatience(customer, tick, patienceTicks);
             metrics.recordSpawn();
@@ -198,7 +203,11 @@ public final class Simulation implements Runnable {
     }
 
     private void publishSnapshot() {
-        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos());
+        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, eventLog.recent(), tickPeriodNanos());
+    }
+
+    public long seed() {
+        return seed;
     }
 
     private long tickPeriodNanos() {
