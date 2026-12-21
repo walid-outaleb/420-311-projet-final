@@ -6,10 +6,12 @@ import com.transit.model.CityMap;
 import com.transit.model.Edge;
 import com.transit.model.Node;
 import com.transit.settings.Settings;
+import com.transit.trip.UberRide;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +27,7 @@ class SimulationBugQ8Q11Test {
 
         Customer waitingCustomer = new Customer(
                 1,
-                List.of(),
+                List.of(new UberRide(0, 1)),
                 0L,
                 null,
                 simulation.metrics(),
@@ -33,7 +35,7 @@ class SimulationBugQ8Q11Test {
         );
         Customer arrivedCustomer = new Customer(
                 2,
-                List.of(),
+                List.of(new UberRide(0, 1)),
                 0L,
                 null,
                 simulation.metrics(),
@@ -49,7 +51,10 @@ class SimulationBugQ8Q11Test {
 
         Field stateField = Customer.class.getDeclaredField("state");
         stateField.setAccessible(true);
-        stateField.set(arrivedCustomer, Customer.State.ARRIVED);
+        @SuppressWarnings("unchecked")
+        AtomicReference<Customer.State> arrivedState =
+                (AtomicReference<Customer.State>) stateField.get(arrivedCustomer);
+        arrivedState.set(Customer.State.ARRIVED);
 
         simulation.scheduleCustomerPatience(waitingCustomer, 0L, 5L);
 
