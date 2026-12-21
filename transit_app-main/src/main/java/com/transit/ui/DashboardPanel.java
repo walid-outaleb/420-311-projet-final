@@ -2,11 +2,13 @@ package com.transit.ui;
 
 import com.transit.engine.Simulation;
 import com.transit.engine.Snapshot;
+import com.transit.metrics.RunLog;
 import com.transit.trip.ServiceArea;
 
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.awt.Font;
@@ -15,6 +17,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 /**
@@ -27,6 +30,8 @@ class DashboardPanel extends JPanel {
     /** Taille du tableau de bord ; plus haut que l'écran, il défile. */
     private static final int WIDTH = 300, HEIGHT = 900;
     private static final int[] SPEEDS = {1, 4, 16};
+
+    private static final Path DB_FILE = Path.of("transit.db");
 
     private final Simulation simulation;
     private final JLabel clock = label("", 28);
@@ -75,7 +80,19 @@ class DashboardPanel extends JPanel {
         rushHour.setAlignmentX(Component.LEFT_ALIGNMENT);
         rushHour.addActionListener(e -> simulation.spawner().setRushHour(!simulation.spawner().isRushHour()));
         add(rushHour);
-        // TODO Q4 (★) : bouton « Enregistrer la séance » qui écrit dans la table run_stats (JDBC) — voir docs/QUESTIONS.md
+        // FAIT Q4 (★) : bouton « Enregistrer la séance » qui écrit dans la table run_stats (JDBC) — voir docs/QUESTIONS.md
+        add(Box.createVerticalStrut(6));
+        JButton saveRun = new JButton("Enregistrer la séance");
+        saveRun.setAlignmentX(Component.LEFT_ALIGNMENT);
+        saveRun.addActionListener(e -> {
+            Snapshot snap = simulation.snapshot();
+            RunLog.save(DB_FILE, simulation.seed(), snap);
+            JOptionPane.showMessageDialog(this,
+                    String.format("Séance enregistrée (%d min simulées, %d arrivés).",
+                            snap.simulatedMinutes(), snap.stats().delivered()),
+                    "Enregistrement SQLite", JOptionPane.INFORMATION_MESSAGE);
+        });
+        add(saveRun);
         add(Box.createVerticalStrut(25));
         add(label("Clients", 12));
         add(waiting);
