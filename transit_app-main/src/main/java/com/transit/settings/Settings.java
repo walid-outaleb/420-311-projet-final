@@ -25,7 +25,11 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
     }
 
     /** Changer l'une de ces valeurs régénère la carte. */
-    public record City(int width, int height, double intersectionSpacing, int busLines) {
+    public record City(int width, int height, double intersectionSpacing, int busLines, String roadLayout) {
+        /** Surcharge de compatibilité utilisant le mode organique par défaut. */
+        public City(int width, int height, double intersectionSpacing, int busLines) {
+            this(width, height, intersectionSpacing, busLines, "organique");
+        }
     }
 
     public record Fleet(int busesPerLine, int busCapacity, int ubers, String uberDispatch) {
@@ -102,7 +106,8 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
                         (int) keys.integer("city.width", 800, 4800),
                         (int) keys.integer("city.height", 600, 3200),
                         keys.decimal("city.intersectionSpacing", 80, 400),
-                        (int) keys.integer("city.busLines", 1, 20)),
+                        (int) keys.integer("city.busLines", 1, 20),
+                        keys.choice("city.roadLayout", Set.of("organique", "damier"))),
                 new Fleet(
                         (int) keys.integer("fleet.busesPerLine", 1, 10),
                         (int) keys.integer("fleet.busCapacity", 1, 100),
