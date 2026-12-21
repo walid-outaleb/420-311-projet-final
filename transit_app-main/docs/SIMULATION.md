@@ -95,9 +95,57 @@ conclure. Pour chacune : qu'est-ce qu'elle cache ? Comment la lever ?
 | La demande est uniforme dans la journée et dans la ville.                              | Les quartiers résidentiels, les centres d'emploi, les heures de pointe réelles.                          | Des zones de demande et un débit qui varie selon l'heure simulée.                        |
 | Les tarifs sont fixes.                                                                 | La tarification dynamique, les abonnements, les correspondances payantes.                                | Un tarif Uber qui monte quand la file est longue.                                        |
 
-## Fiche d'expérience (à recopier)
+## Fiche d'expérience — Résultats observés (équipe)
 
-| Scénario       | Heure simulée | En attente (bus / Uber) | Bus FULL | Attente moyenne | Trajet porte-à-porte | Prix moyen d'un trajet | Rythme du moteur en ×16 |
-| -------------- | ------------| ----------------------- | -------- | --------------- | -------------------- | ---------------------- | ----------------------- |
-| deuxBus-quatreUber-deuxLineBus.properties | 16:00         | 21                      | 0        | 24.3 min        | 58.6 min             | 5.51 $                 |
-| 320,3 ticks/s  |
+Tous les scénarios ont été exécutés avec la graine par défaut (`seed = 42`, heure de départ `06:00`) jusqu'à **16 h 00 simulées** (6 000 ticks = 600 min simulées), sauf `stress-test` observé à 09 h 20 (2 000 ticks) pour mesurer la charge extrême. Les colonnes incluent nos deux scénarios créés par l'équipe (`deuxBus-quatreUber-deuxLineBus` et `damier`).
+
+| Scénario | Heure simulée | En attente (bus / Uber) | Bus FULL | Attente moyenne | Trajet porte-à-porte | Prix moyen d'un trajet | Rythme du moteur en ×16 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `defaut` | 16:00 | 49 / 3 | 0 | 27,9 min | 95,1 min | 5,87 $ | 320,0 ticks/s (plafond moteur ≈ 14 836 ticks/s) |
+| `gros-bus` (40 places) | 16:00 | 31 / 1 | 0 | 23,6 min | 85,6 min | 6,24 $ | 320,0 ticks/s (plafond ≈ 20 812 ticks/s) |
+| `plus-de-bus` (4 bus × 5 pl.) | 16:00 | 18 / 2 | 0 | 13,6 min | 64,9 min | 5,96 $ | 320,0 ticks/s (plafond ≈ 27 125 ticks/s) |
+| `sans-uber` | 16:00 | 53 / 0 | 0 | 30,3 min | 106,9 min | 3,50 $ | 320,0 ticks/s (plafond ≈ 34 919 ticks/s) |
+| `flotte-uber` (60 % hors réseau) | 16:00 | 15 / 143 | 0 | 51,9 min | 117,1 min | 10,35 $ | 320,0 ticks/s (plafond ≈ 22 251 ticks/s) |
+| `correspondances-cheres` (30 min) | 16:00 | 42 / 2 | 0 | 31,0 min | 97,5 min | 6,07 $ | 320,0 ticks/s (plafond ≈ 28 066 ticks/s) |
+| `terminus-populaires` (90 %) | 16:00 | 38 / 1 | 0 | 29,4 min | 93,6 min | 6,46 $ | 320,0 ticks/s (plafond ≈ 30 470 ticks/s) |
+| `ville-dense` (100 px, 1 178 nœuds) | 16:00 | 34 / 4 | 1 | 26,9 min | 93,4 min | 5,85 $ | 320,0 ticks/s (plafond ≈ 29 638 ticks/s) |
+| `deuxBus-quatreUber-deuxLineBus` *(équipe)* | 16:00 | 10 / 2 | 0 | 25,4 min | 57,8 min | 5,73 $ | 320,0 ticks/s (plafond ≈ 34 194 ticks/s) |
+| `damier` *(équipe — Q15)* | 16:00 | 29 / 4 | 0 | 26,6 min | 81,4 min | 5,72 $ | 320,0 ticks/s (plafond ≈ 31 534 ticks/s) |
+| `stress-test` (2 303 nœuds, 40/min) | 09:20 | 231 / 241 | 0 | 9,9 min | 68,8 min | 5,22 $ | 320,0 ticks/s (plafond ≈ 6 642 ticks/s) |
+
+### Mesure complémentaire sur `gros-bus` (variation de `fleet.busCapacity`)
+
+| Capacité (`fleet.busCapacity`) | En attente (bus / Uber) | Attente moyenne | Trajet porte-à-porte | Recettes totales | Occupation moyenne bus |
+| --- | --- | --- | --- | --- | --- |
+| 5 places | 49 / 2 | 28,7 min | 93,7 min | 2 099,60 $ | 18,6 % |
+| 8 places | 36 / 2 | 24,2 min | 85,3 min | 2 027,40 $ | 14,3 % |
+| **12 places** | **27 / 2** | **24,5 min** | **88,3 min** | **2 158,80 $** | **5,4 %** |
+| 20 places | 26 / 2 | 24,0 min | 86,0 min | 2 191,80 $ | 3,6 % |
+| 40 places (`gros-bus`) | 31 / 1 | 23,6 min | 85,6 min | 2 198,50 $ | 2,7 % |
+
+---
+
+## Réponses aux questions de discussion
+
+- **`defaut`** : À 16 h 00, on compte **49 clients en attente de bus** et seulement **3 en attente d'Uber** (attente moyenne **27,9 min**, record **226,8 min**). Les files jaunes se concentrent surtout aux **arrêts de correspondance** (où se croisent plusieurs lignes et où arrivent les voyageurs en correspondance) et sur les segments à fort trafic vers les terminus, car les bus de 5 places saturent (`FULL`) avant de vider la file.
+- **`gros-bus`** : En faisant varier `fleet.busCapacity` (5, 8, 12, 20, 40), la file jaune se stabilise dès **12 places** (27 en attente contre 49 à 5 places ; au-delà, passer à 20 ou 40 places ne fait plus baisser l'attente moyenne, bloquée autour de **23,6–24,5 min**). Les recettes montent légèrement (de ~1 883–2 100 $ à **2 198,50 $**) parce que davantage de clients arrivent avant 16 h 00 (335 contre 300), mais l'occupation moyenne tombe à **2,7 %** : un bus de 40 places roulant presque vide est donc un **mauvais investissement** comparé à des véhicules de 12 places.
+- **`plus-de-bus`** : Avec 4 bus de 5 places par ligne (même nombre total de places assises que 2 bus de 10 places), l'attente moyenne chute de moitié : **13,6 min** (contre **24,5 min** pour 2 bus de 12 places), la file bus tombe à **18 clients**, et le trajet porte-à-porte passe de 88,3 min à **64,9 min**. La **fréquence** est déterminante car même si un bus n'est jamais plein, un client arrivé au hasard attend en moyenne un demi-intervalle entre deux passages ; doubler le nombre de bus divise directement cet intervalle par deux.
+- **`sans-uber`** : Le prix moyen tombe exactement à **3,50 $** (le tarif bus fixe, contre 5,87 $ par défaut), mais les recettes s'effondrent à **1 190,00 $** (vs 1 882,70 $) et le trajet porte-à-porte s'allonge à **106,9 min** (+11,8 min) avec **53 clients en attente**. Les grands perdants sont les résidents **hors réseau** (qui n'ont plus aucun accès direct dans la réalité sans marche à pied) ainsi que les voyageurs pressés ; un prix moyen bas n'est donc pas une bonne nouvelle pour tout le monde s'il sacrifie la desserte et les temps de trajet.
+- **`flotte-uber`** : Avec 5 Uber pour 60 % de clients hors réseau, la file verte explose à **143 clients en attente** à 16 h 00 (attente moyenne **51,9 min**, plus longue attente **511,7 min**, seulement 221 livrés sur 384). Les Uber passent une grande partie de leur temps **« en route à vide vers le client »** parce que chaque véhicule ne transporte qu'un client à la fois et repart d'un point de dépôt éloigné vers le prochain appel. Le seuil de stabilisation n'est pas strictement linéaire par rapport à la demande : ajouter des Uber réduit aussi la distance moyenne d'approche à vide (effet d'échelle spatiale), ce qui améliore le débit par véhicule.
+- **`correspondances-cheres`** : En portant la pénalité de correspondance à 30 min, le planificateur (`TripPlanner`) privilégie les itinéraires sans changement même s'ils comptent plus de tronçons. L'attente moyenne monte à **31,0 min** (vs 27,9 min) et le trajet porte-à-porte à **97,5 min** (+2,4 min) ; les files se déplacent des pôles de correspondance vers les arrêts directs des lignes longues. Cela montre que le **coût perçu** (pénalité psychologique d'une correspondance) modifie fortement la répartition de la charge sur le réseau.
+- **`terminus-populaires`** : Avec 90 % des trajets orientés vers une fin de ligne, la charge devient asymétrique : les bus qui quittent le centre vers les terminus sont pleins (occupation globale **21,4 %**, record d'attente **272,4 min**) tandis que les bus en sens retour roulent quasi à vide. Une vraie société de transport gérerait ce déséquilibre par des **services express / partiels** (retour haut-le-pied sans arrêts), des **lignes de renfort en pointe**, ou une tarification/horaire asymétrique.
+- **`ville-dense`** : Passer l'espacement à 100 px fait grimper la carte de **811 à 1 178 nœuds** (+45 %), le temps de génération double (30 ms vs 17 ms), mais le rythme en ×16 reste parfaitement tenu à **320,0 ticks/s** (plafond ~29 638 ticks/s). Les trajets restent proches (**93,4 min** vs 95,1 min) mais l'occupation moyenne triple presque (**32,9 %** vs 10,0 %) car plus d'arrêts alimentent les mêmes 7 lignes.
+- **`deuxBus-quatreUber-deuxLineBus` (scénario de l'équipe)** : En concentrant l'offre sur 2 lignes avec des bus spacieux (20 places) et 4 Uber, les trajets sont nettement plus courts (**57,8 min** porte-à-porte) et les files restent très faibles (**10 bus / 2 Uber**), avec une bonne occupation (**30,0 %**).
+- **`stress-test`** : Sur 2 303 nœuds avec 40 clients/min, le moteur tient toujours **320,0 ticks/s** en ×16 (plafond mesuré à **~6 642 ticks/s**, contre >25 000 ticks/s sur les petits scénarios — soit ~4× plus lent). Le goulot principal est la **phase Uber** : chaque Uber libre trie toutes les demandes ouvertes (`Uber.claimNearestRequest` en O(C log C) par Uber, soit O(U · C log C) par tick) et la file verte qui grossit (241 clients en attente dès 09 h 20) fait aussi croître la consommation mémoire (`List<Customer>`, `PatienceEntry`, `Snapshot`).
+
+---
+
+## Analyse des limites du modèle
+
+| # | Limite du modèle | Effet concret sur nos conclusions | Amélioration proposée |
+| --- | --- | --- | --- |
+| 1 | **Vitesse constante (1 tronçon = 1 min), aucune congestion routière** | Surestime l'efficacité d'ajouter des véhicules (`plus-de-bus`, grande flotte Uber) : dans la réalité, multiplier les Uber crée des bouchons qui ralentissent aussi les bus, ce qui masquerait l'avantage des voies réservées. | Associer un temps de parcours dynamique par arête croissant avec le nombre de véhicules présents sur le tronçon, et une priorité sur les couloirs bus. |
+| 2 | **Absence totale de marche à pied** | Gonfle artificiellement la demande Uber dans `flotte-uber` et exagère la perte de service dans `sans-uber` : un client situé à 2 minutes d'un arrêt est forcé de prendre un Uber pour tout le trajet au lieu de marcher. | Autoriser des trajets intermodaux `WalkRide + BusRide` jusqu'à un rayon de marche maximal (ex. 5–10 min à vitesse réduite). |
+| 3 | **Choix modal et itinéraire figés à la naissance du client** | Dans `defaut` ou `correspondances-cheres`, un client bloqué derrière plusieurs bus `FULL` ne se rabat jamais sur une autre ligne ni sur un Uber, ce qui exagère les temps d'attente extrêmes (records > 220 min). | Déclencher un recalcul d'itinéraire (ou bascule vers Uber) après un nombre donné de refus `FULL` ou un seuil d'attente dépassé. |
+| 4 | **Demande uniforme dans le temps et dans l'espace** | Les résultats à 16 h 00 reflètent un régime stationnaire artificiel ; on ne voit pas les vagues réelles de pointe matin/soir ni la saturation localisée des quartiers résidentiels vers le centre-ville (seul `terminus-populaires` l'approxime). | Introduire des matrices origine-destination par zone (résidentiel / emploi) et un profil horaire variable de `customers.perMinute`. |
+| 5 | **Tarifs fixes et absence de coûts d'exploitation** | Dans `gros-bus` et `plus-de-bus`, on compare seulement les **recettes brutes** (2 198 $ vs 2 018 $) sans soustraire le coût des chauffeurs, du carburant et de l'achat des véhicules : un scénario déficitaire peut paraître rentable. | Ajouter un modèle de coûts par véhicule-heure et par place, ainsi qu'une tarification dynamique Uber (*surge pricing*) liée à la longueur de la file. |
