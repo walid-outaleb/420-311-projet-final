@@ -2,6 +2,7 @@ package com.transit.ui;
 
 import com.transit.engine.Simulation;
 import com.transit.engine.Snapshot;
+import com.transit.map.CityReport;
 import com.transit.metrics.RunLog;
 import com.transit.trip.ServiceArea;
 
@@ -57,8 +58,16 @@ class DashboardPanel extends JPanel {
 
     /** @param serviceArea la zone desservie (Q10), affichée dans « Vos fonctionnalités » */
     DashboardPanel(Simulation simulation, ServiceArea serviceArea) {
+        this(simulation, serviceArea, null);
+    }
+
+    /**
+     * @param serviceArea la zone desservie (Q10)
+     * @param cityReport  les statistiques SQL des lignes (Q9), optionnelles
+     */
+    DashboardPanel(Simulation simulation, ServiceArea serviceArea, CityReport cityReport) {
         this.simulation = simulation;
-        this.student = new StudentPanel(serviceArea);
+        this.student = new StudentPanel(serviceArea, cityReport);
         this.fares = new FaresSection(simulation.fares());
         setPreferredSize(new Dimension(WIDTH, HEIGHT));
         setBackground(Palette.PANEL);

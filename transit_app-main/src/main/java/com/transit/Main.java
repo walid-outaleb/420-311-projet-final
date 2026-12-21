@@ -1,6 +1,7 @@
 package com.transit;
 
 import com.transit.engine.Simulation;
+import com.transit.map.CityReport;
 import com.transit.map.MapStore;
 import com.transit.model.CityMap;
 import com.transit.settings.Settings;
@@ -42,11 +43,13 @@ public class Main {
                 (System.nanoTime() - start) / 1_000_000);
         System.out.println(map.portrait()); // FAIT Q5 : portrait du graphe
 
-        // TODO Q9 (★★) : statistiques des lignes calculées en SQL sur transit.db (SELECT, JOIN, GROUP BY) — voir docs/QUESTIONS.md
+        // FAIT Q9 (★★) : statistiques des lignes calculées en SQL sur transit.db (SELECT, JOIN, GROUP BY) — voir docs/QUESTIONS.md
+        CityReport cityReport = CityReport.load(DB_FILE);
+        System.out.println("[SQL] " + cityReport.describe());
         Simulation simulation = new Simulation(map, settings);
         simulation.start();
 
-        SwingUtilities.invokeLater(() -> new MainWindow(map, simulation, choice.get().label()).setVisible(true));
+        SwingUtilities.invokeLater(() -> new MainWindow(map, simulation, choice.get().label(), cityReport).setVisible(true));
     }
 
     /** La fenêtre de choix doit s'afficher sur le thread de l'interface (EDT). */

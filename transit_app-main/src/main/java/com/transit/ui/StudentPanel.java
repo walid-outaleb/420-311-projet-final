@@ -2,6 +2,7 @@ package com.transit.ui;
 
 import com.transit.engine.Event;
 import com.transit.engine.Snapshot;
+import com.transit.map.CityReport;
 import com.transit.trip.ServiceArea;
 
 import javax.swing.BorderFactory;
@@ -33,9 +34,12 @@ class StudentPanel extends JPanel {
     private final List<JLabel> labels = new ArrayList<>();
     /** Q10 : calculée une seule fois au démarrage (la ville ne change pas). */
     private final ServiceArea serviceArea;
+    /** Q9 : statistiques SQL calculées une seule fois au démarrage. */
+    private final CityReport cityReport;
 
-    StudentPanel(ServiceArea serviceArea) {
+    StudentPanel(ServiceArea serviceArea, CityReport cityReport) {
         this.serviceArea = serviceArea;
+        this.cityReport = cityReport;
         setBackground(Palette.BACKGROUND);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -62,7 +66,10 @@ class StudentPanel extends JPanel {
                 snapshot.stats().averageBusOccupancy() * 100.0, snapshot.stats().busiestBus()));
         // FAIT Q8 : nombre de clients qui ont abandonné
         lines.add("Abandons : " + snapshot.stats().abandoned());
-        // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
+        // FAIT Q9 : statistiques des lignes calculées en SQL (ou dans la console)
+        if (cityReport != null) {
+            lines.add(cityReport.describe());
+        }
         // FAIT Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         lines.add(serviceArea.describe());
         // FAIT Q11 : les 10 derniers événements, le plus récent en haut
