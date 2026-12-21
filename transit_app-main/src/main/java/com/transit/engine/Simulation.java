@@ -75,10 +75,15 @@ public final class Simulation implements Runnable {
         this.fares = Fares.of(settings.fares());
         this.patienceTicks = (long) settings.customers().patienceMinutes() * Time.TICKS_PER_SIM_MINUTE;
         addBuses(map, settings.fleet());
+        Uber.DispatchMode dispatchMode = switch (settings.fleet().uberDispatch()) {
+            case "fifo" -> Uber.DispatchMode.FIFO;
+            case "dispatcher" -> Uber.DispatchMode.EXTERNAL;
+            default -> Uber.DispatchMode.NEAREST;
+        };
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
             int start = intersections.get(random.nextInt(intersections.size()));
-            ubers.add(new Uber("UBER-" + i, map, start, random, uberRequests));
+            ubers.add(new Uber("UBER-" + i, map, start, random, uberRequests, dispatchMode));
         }
         TripPlanner planner = new TripPlanner(map, settings.customers().transferMinutes());
         spawner = new CustomerSpawner(map, planner, random, settings.customers());

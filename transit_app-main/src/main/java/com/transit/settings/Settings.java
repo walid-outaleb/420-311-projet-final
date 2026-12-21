@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * Tous les réglages d'une simulation, lus dans un fichier de scénario.
@@ -21,7 +22,11 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
     public record City(int width, int height, double intersectionSpacing, int busLines) {
     }
 
-    public record Fleet(int busesPerLine, int busCapacity, int ubers) {
+    public record Fleet(int busesPerLine, int busCapacity, int ubers, String uberDispatch) {
+        /** Surcharge de compatibilité utilisant la stratégie par défaut {@code nearest}. */
+        public Fleet(int busesPerLine, int busCapacity, int ubers) {
+            this(busesPerLine, busCapacity, ubers, "nearest");
+        }
     }
 
     /**
@@ -95,7 +100,8 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
                 new Fleet(
                         (int) keys.integer("fleet.busesPerLine", 1, 10),
                         (int) keys.integer("fleet.busCapacity", 1, 100),
-                        (int) keys.integer("fleet.ubers", 0, 100)),
+                        (int) keys.integer("fleet.ubers", 0, 100),
+                        keys.choice("fleet.uberDispatch", Set.of("nearest", "fifo", "dispatcher"))),
                 new Customers(
                         keys.decimal("customers.perMinute", 0, 100),
                         (int) keys.integer("customers.spawnEveryTicks", 1, 600),

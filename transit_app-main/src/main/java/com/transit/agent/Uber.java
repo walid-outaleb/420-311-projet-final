@@ -19,11 +19,22 @@ import java.util.Random;
  */
 public final class Uber implements Agent {
 
+    /** Stratégie de prise en charge utilisée par l'Uber (Q6 / Q12). */
+    public enum DispatchMode {
+        /** Chaque Uber choisit le client libre le plus proche (défaut). */
+        NEAREST,
+        /** Chaque Uber parcourt la file FIFO ({@link UberRequests#fifoOrder()}) du plus ancien au plus récent (Q6). */
+        FIFO,
+        /** Les clients sont attribués en amont par le dispatcher central (Q12). */
+        EXTERNAL
+    }
+
     private final String id;
     private final CityMap map;
     private final Movement movement;
     private final Random random;
     private final UberRequests requests;
+    private final DispatchMode dispatchMode;
 
     private final Deque<Integer> route = new ArrayDeque<>();
     private Customer customer;
@@ -35,17 +46,26 @@ public final class Uber implements Agent {
     public static final int CAPACITY = 1;
 
     public Uber(String id, CityMap map, int startNode, Random random, UberRequests requests) {
+        this(id, map, startNode, random, requests, DispatchMode.NEAREST);
+    }
+
+    public Uber(String id, CityMap map, int startNode, Random random, UberRequests requests, DispatchMode dispatchMode) {
         this.id = id;
         this.map = map;
         this.movement = new Movement(map, startNode);
         this.random = random;
         this.requests = requests;
+        this.dispatchMode = dispatchMode;
     }
 
     @Override
     public void update(long currentTick) {
         if (customer == null) {
-            claimNearestRequest();
+            switch (dispatchMode) {
+                case NEAREST -> claimNearestRequest();
+                case FIFO -> claimFifoRequest();
+                case EXTERNAL -> { /* déjà attribué par le dispatcher central (Q12) */ }
+            }
         }
         if (stopTicksLeft > 0) {
             stopTicksLeft--; // arrêté le temps que le client monte ou descende
@@ -72,12 +92,38 @@ public final class Uber implements Agent {
                 .toList();
         for (Customer candidate : byDistance) {
             if (candidate.tryClaim()) {
-                customer = candidate;
-                onBoard = false;
-                driveTo(candidate.currentRide().from());
+                acceptCustomer(candidate);
                 return;
             }
         }
+    }
+
+    /** Stratégie FIFO (Q6) : essaie les demandes dans l'ordre d'arrivée ; {@code tryClaim()} tranche les accès concurrents. */
+    private void claimFifoRequest() {
+        for (Customer candidate : requests.fifoOrder()) {
+            if (candidate.tryClaim()) {
+                acceptCustomer(candidate);
+                return;
+            }
+        }
+    }
+
+    /** Attribue un client déjà réservé à cet Uber (utilisé en interne et par le dispatcher central Q12). */
+    public void assign(Customer candidate) {
+        if (candidate.tryClaim()) {
+            acceptCustomer(candidate);
+        }
+    }
+
+    private void acceptCustomer(Customer candidate) {
+        customer = candidate;
+        onBoard = false;
+        driveTo(candidate.currentRide().from());
+    }
+
+    /** Nœud vers lequel se dirige (ou où se trouve) l'Uber, utile au dispatcher central (Q12). */
+    public int targetNode() {
+        return movement.targetNode();
     }
 
     /** À la prise en charge : prend le client à bord. Au dépôt : le fait descendre et redevient libre. */

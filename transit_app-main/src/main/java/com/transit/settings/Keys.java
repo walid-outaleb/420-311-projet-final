@@ -1,6 +1,7 @@
 package com.transit.settings;
 
 import java.util.Properties;
+import java.util.Set;
 
 /** Lit dans les propriétés des valeurs typées et vérifiées (plage), avec des messages d'erreur qui nomment la clé. */
 final class Keys {
@@ -9,6 +10,14 @@ final class Keys {
 
     Keys(Properties properties) {
         this.properties = properties;
+    }
+
+    String choice(String key, Set<String> allowed) {
+        String raw = raw(key).toLowerCase();
+        if (!allowed.contains(raw)) {
+            throw new IllegalArgumentException(key + " = " + raw + " : valeurs permises " + allowed);
+        }
+        return raw;
     }
 
     long integer(String key, long min, long max) {
